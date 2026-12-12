@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas 3D Interactive</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Dancing+Script:wght@600;700&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body, html {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Quicksand', sans-serif;
+      background: #0b1622;
+    }
+
+    /* ==================== 1. MÀN HÌNH KHÓA (LOCK SCREEN) ==================== */
+    #lock-screen {
+      position: fixed; inset: 0; z-index: 100;
+      background: linear-gradient(180deg, #b8dcff 0%, #e6f3ff 65%, #ffffff 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: opacity 0.9s ease, transform 0.9s ease;
+    }
+    #lock-screen.unlocked {
+      opacity: 0; pointer-events: none; transform: scale(1.06);
+    }
+    #snow-canvas-lock {
+      position: absolute; inset: 0; pointer-events: none;
+    }
+    .lock-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.5rem, 3.5vw, 2.4rem);
+      color: #6b4423;
+      letter-spacing: 3px;
+      margin-bottom: 28px;
+      text-shadow: 0 2px 10px rgba(255,255,255,0.8);
+      z-index: 2;
+    }
+    .passcode-card {
+      position: relative; z-index: 2;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(12px);
+      border-radius: 24px;
+      padding: 24px;
+      display: flex; gap: 24px; align-items: center;
+      box-shadow: 0 20px 50px rgba(31, 68, 108, 0.18), inset 0 0 0 1.5px rgba(255,255,255,0.9);
+      flex-wrap: wrap; justify-content: center;
+    }
+    .lock-photo-frame {
+      width: 190px; height: 250px;
+      background: #fff;
+      padding: 10px 10px 26px 10px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.12);
+    }
+    .lock-photo-frame img {
+      width: 100%; height: 100%; object-fit: cover; border-radius: 6px;
+    }
+    .keypad-panel {
+      display: flex; flex-direction: column; align-items: center; width: 210px;
+    }
+    .display-box {
+      width: 100%; height: 54px;
+      background: #f4f7fa;
+      border: 4px solid #8b5a2b;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.12);
+      position: relative;
+    }
+    .display-box.error { animation: shake 0.35s ease; border-color: #d9534f; }
+    .lock-icon { font-size: 11px; color: #5a7d9a; line-height: 1; margin-bottom: 2px; }
+    #passcode-display {
+      font-size: 20px; font-weight: 700; letter-spacing: 6px; color: #2c4a63; min-height: 24px;
+    }
+    .keypad-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%;
+    }
+    .key-btn {
+      height: 44px; border-radius: 50%; border: none;
+      background: #ffffff; color: #3a5a78;
+      font-size: 16px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 10px rgba(44, 74, 99, 0.12);
+      transition: transform 0.1s, background 0.15s;
+    }
+    .key-btn:hover { background: #eef6ff; }
+    .key-btn:active { transform: scale(0.92); background: #d8ebff; }
+    .key-btn.action-btn { font-size: 13px; color: #7a8fa3; }
+    .hint-text { margin-top: 10px; font-size: 12px; color: #6c88a3; text-align: center; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    /* ==================== 2. CẢNH 3D & OVERLAY CHỮ ==================== */
+    #scene-container {
+      position: fixed; inset: 0; z-index: 1;
+    }
+    #intro-banner {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      pointer-events: none;
+      opacity: 0; transition: opacity 1.2s ease;
+      text-align: center; padding: 20px;
+    }
+    #intro-banner.visible { opacity: 1; }
+    #intro-banner h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(2rem, 5vw, 3.6rem);
+      color: #f7d774;
+      text-shadow: 0 4px 20px rgba(0,0,0,0.85), 0 0 30px rgba(247, 215, 116, 0.5);
+      letter-spacing: 4px;
+    }
+    #intro-banner p {
+      margin-top: 10px;
+      font-size: clamp(0.95rem, 2vw, 1.25rem);
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.9);
+      font-weight: 600;
+    }
+
+    /* Bong bóng chat của Người Tuyết */
+    #snowman-bubble {
+      position: fixed; z-index: 30;
+      background: rgba(255, 255, 255, 0.95);
+      color: #1f3a52;
+      padding: 10px 16px;
+      border-radius: 18px;
+      font-size: 14px; font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      pointer-events: auto; cursor: pointer;
+      transform: translate(-50%, -100%);
+      opacity: 0; transition: opacity 0.4s ease;
+      white-space: nowrap;
+    }
+    #snowman-bubble::after {
+      content: ''; position: absolute; bottom: -8px; left: 24px;
+      border-width: 8px 8px 0; border-style: solid;
+      border-color: rgba(255, 255, 255, 0.95) transparent transparent;
+    }
+    #snowman-bubble.show { opacity: 1; }
+
+    /* ==================== 3. MODAL THƯ & XEM ẢNH ==================== */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(8, 16, 26, 0.65);
+      backdrop-filter: blur(5px);
+      display: none; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .letter-card {
+      position: relative;
+      width: 100%; max-width: 440px;
+      background: #fdf6e9;
+      border: 4px solid #b88a4d;
+      border-radius: 18px;
+      padding: 26px 24px 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      color: #4a3520;
+    }
+    .close-btn {
+      position: absolute; top: -12px; right: -12px;
+      width: 32px; height: 32px; border-radius: 50%;
+      background: #c93b3b; color: #fff; border: 2px solid #fff;
+      font-weight: bold; font-size: 16px; cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+    .letter-header {
+      text-align: center; font-family: 'Cinzel', serif;
+      font-size: 14px; color: #9c6b30; letter-spacing: 2px;
+      margin-bottom: 14px; border-bottom: 1px dashed #d4b483; padding-bottom: 8px;
+    }
+    #letter-body {
+      font-family: 'Dancing Script', cursive;
+      font-size: 21px; line-height: 1.55;
+      min-height: 230px; max-height: 52vh; overflow-y: auto;
+      white-space: pre-line;
+      padding-right: 4px;
+    }
+    .letter-thumbnails {
+      display: flex; gap: 8px; margin-top: 16px; padding-top: 12px;
+      border-top: 1px dashed #d4b483; overflow-x: auto; justify-content: center;
+    }
+    .letter-thumbnails img {
+      width: 44px; height: 44px; object-fit: cover;
+      border-radius: 6px; border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      cursor: pointer; transition: transform 0.2s;
+    }
+    .letter-thumbnails img:hover { transform: scale(1.12); }
+
+    /* Modal xem ảnh phóng to */
+    .photo-card {
+      position: relative;
+      width: 100%; max-width: 360px;
+      background: #fffdf7;
+      border: 4px solid #c59b5f;
+      border-radius: 18px;
+      padding: 18px 18px 24px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.55);
+    }
+    .photo-card .photo-header {
+      font-family: 'Cinzel', serif; font-size: 13px; color: #9c6b30;
+      letter-spacing: 2px; margin-bottom: 12px;
+    }
+    .photo-viewer-wrap {
+      position: relative; display: flex; align-items: center; justify-content: center;
+    }
+    #modal-photo-img {
+      width: 100%; height: 340px; object-fit: cover;
+      border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+    }
+    .nav-arrow {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 34px; height: 34px; border-radius: 50%;
+      background: rgba(255,255,255,0.9); border: none;
+      font-size: 18px; font-weight: bold; color: #4a3520;
+      cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+    }
+    .nav-arrow.prev { left: -12px; }
+    .nav-arrow.next { right: -12px; }
+    #photo-caption {
+      margin-top: 12px; font-family: 'Dancing Script', cursive;
+      font-size: 22px; color: #5c3d1e;
+    }
+
+    .controls-hint {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 15; color: rgba(255,255,255,0.75); font-size: 12px;
+      background: rgba(0,0,0,0.35); padding: 6px 14px; border-radius: 20px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. MÀN HÌNH KHÓA -->
+  <div id="lock-screen">
+    <canvas id="snow-canvas-lock"></canvas>
+    <div class="lock-title">* MERRY CHRISTMAS *</div>
+    <div class="passcode-card">
+      <div class="lock-photo-frame">
+        <img id="lock-avatar" src="" alt="Cover Photo" />
+      </div>
+      <div class="keypad-panel">
+        <div class="display-box" id="display-box">
+          <div class="lock-icon">🔒</div>
+          <div id="passcode-display"></div>
+        </div>
+        <div class="keypad-grid">
+          <button class="key-btn" onclick="pressKey('1')">1</button>
+          <button class="key-btn" onclick="pressKey('2')">2</button>
+          <button class="key-btn" onclick="pressKey('3')">3</button>
+          <button class="key-btn" onclick="pressKey('4')">4</button>
+          <button class="key-btn" onclick="pressKey('5')">5</button>
+          <button class="key-btn" onclick="pressKey('6')">6</button>
+          <button class="key-btn" onclick="pressKey('7')">7</button>
+          <button class="key-btn" onclick="pressKey('8')">8</button>
+          <button class="key-btn" onclick="pressKey('9')">9</button>
+          <button class="key-btn action-btn" onclick="clearKey()">C</button>
+          <button class="key-btn" onclick="pressKey('0')">0</button>
+          <button class="key-btn action-btn" onclick="deleteKey()">⌫</button>
+        </div>
+        <div class="hint-text">Gợi ý mật mã: <b>sinh nhật của bạn được gửi á</b></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. CẢNH 3D -->
+  <div id="scene-container"></div>
+
+  <div id="intro-banner">
+    <h1>MERRY CHRISTMAS</h1>
+    <p>Giáng sinh an lành! Chúc cậu luôn vui vẻ và hạnh phúc!</p>
+  </div>
+
+  <div id="snowman-bubble" onclick="dismissSnowmanBubble()">Hãy mở quà đi nào!</div>
+  <div class="controls-hint">Kéo chuột để xoay • Cuộn để phóng to • Bấm vào hộp quà hoặc ảnh trên cây</div>
+
+  <!-- 3. MODAL THƯ CHÚC MỪNG -->
+  <div class="modal-backdrop" id="letter-modal">
+    <div class="letter-card">
+      <button class="close-btn" onclick="closeModal('letter-modal')">✕</button>
+      <div class="letter-header">❄ MERRY CHRISTMAS ❄</div>
+      <div id="letter-body"></div>
+      <div class="letter-thumbnails" id="letter-thumbs"></div>
+    </div>
+  </div>
+
+  <!-- 4. MODAL XEM ẢNH POLAROID -->
+  <div class="modal-backdrop" id="photo-modal">
+    <div class="photo-card">
+      <button class="close-btn" onclick="closeModal('photo-modal')">✕</button>
+      <div class="photo-header">❄ MERRY CHRISTMAS ❄</div>
+      <div class="photo-viewer-wrap">
+        <button class="nav-arrow prev" onclick="changePhoto(-1)">‹</button>
+        <img id="modal-photo-img" src="" alt="Memory" />
+        <button class="nav-arrow next" onclick="changePhoto(1)">›</button>
+      </div>
+      <div id="photo-caption">Kỷ niệm Giáng Sinh</div>
+    </div>
+  </div>
+
+  <!-- Three.js & OrbitControls từ CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    /* =========================================================================
+       CẤU HÌNH NỘI DUNG CÁ NHÂN HÓA
+       ========================================================================= */
+    const CONFIG = {
+      passcode: "0103",
+      coverPhoto: "thaonguyen11.jpg",
+      photos: [
+        { url: "1797085791402_2132143466405260986_1812949452122969092_f34866c87d87fa832ec90eb8e61ab34c.jpg", caption: "who " },
+        { url: "1797086384923_2132143466405260986_1812949452122969092_4145c1c3106fe433930ce16a3ea908c2.jpg", caption: "ai ải ai ai" },
+        { url: "1797085791359_2132143466405260986_1812949452122969092_e80267095a5ebe280d5348578b51d686.jpg", caption: "cung hỉ chrismas" },
+        { url: "1797085791376_2132143466405260986_1812949452122969092_c67b0f29782536eb79412a5efa69bcc9.jpg", caption: "Ánh đèn lấp lánh" },
+        { url: "1797085791390_2132143466405260986_1812949452122969092_9f5933dcb3b49b9eafb01428eecd89d9.jpg", caption: "ở nhà kh chịu cứ dầm mưa đi dị á" },
+        { url: "1797086384945_2132143466405260986_1812949452122969092_ceb85ebbeb2b97888028235ab5dbc0a8.jpg", caption: "ehe" },
+        { url: "1797086384961_2132143466405260986_1812949452122969092_1e096d68f8b1a1c0211e42d25ff68ff2.jpg", caption: "ai đó nôn noel từ tháng 9"},
+        { url: "1797086384974_2132143466405260986_1812949452122969092_1c4b6a23cf9115cd3ba8b10b816b13b0.jpg", caption: "quà á bà"},
+        { url: "thaonguyen11.jpg", caption: "lêu lêu đồ khóc nhè đồ dethuong"}
+      ],
+      letters: [
+        "Gửi bà, cô gái dễ thương nhất mùa Noel này!\n\nGiữa rất nhiều người, thật vui vì tui có cơ hội gặp và biết đến cậu. Ánh nắng bật lên khi nào mình bắt đầu mong chờ những tin nhắn, những cuộc trò chuyện hay đơn giản chỉ là nụ cười của cậu.\n\nCó thể cậu không phải người đặc biệt trong mắt người khác, nhưng cậu lại mang đến cho mình những cảm xúc thật khác lạ. Chúc cậu luôn vui vẻ, bình an và giữ mãi nụ cười đáng yêu ấy!",
+        "Giáng sinh an lành nhé!\n\nMột mùa Giáng sinh nữa lại đến. Cảm ơn vì đã luôn lắng nghe những câu chuyện thường ngày và mang lại thật nhiều niềm vui.\n\nMong rằng mọi điều ước của cậu trong đêm nay đều sẽ trở thành hiện thực. Merry Christmas! 🎄✨",
+        "Hộp quà bí mật !\n\nChúc cậu một mùa đông ấm áp bên gia đình và những người thương yêu.❤️",
+        "Sít rịt của ông già tuyết!\n\nHoHoHo =))))\n\nChúc mừng người đã trải qua tháng 10 và 11 đầy biến động liên quan tới Hải Quân cờ đỏ\n\nNhưng xin chúc mừng con đã vượt qua nó và tới tháng cuối cùng của năm nay❤️\n\nTa sẽ đem đến cho con 1 chàng trai có thể kh giỏi giang về mọi mặt nhưng sẽ luôn bên con bảo vệ che chở cho con, luôn lắng nghe con những lúc có tâm sự hay cần trải lòng; có thể không được đẹp trai như diễn viên, ca sĩ nhưng cũng dễ nhìn; luôn quan tâm con\n\nBÙM BÙM BÙM\n\nXong rồi á."
+      ]
+    };
+
+    document.getElementById('lock-avatar').src = CONFIG.coverPhoto;
+
+    /* =========================================================================
+       PHẦN 1: XỬ LÝ MÀN HÌNH KHÓA & TUYẾT RƠI 2D
+       ========================================================================= */
+    let currentInput = "";
+    let isLockScreenUnlocked = false;
+
+    function pressKey(num) {
+      if (isLockScreenUnlocked || currentInput.length >= 4) return;
+      currentInput += num;
+      updatePasscodeUI();
+
+      if (currentInput.length === 4) {
+        if (currentInput === CONFIG.passcode) {
+          unlockExperience();
+        } else {
+          const box = document.getElementById('display-box');
+          box.classList.add('error');
+          setTimeout(() => {
+            box.classList.remove('error');
+            currentInput = "";
+            updatePasscodeUI();
+          }, 450);
+        }
+      }
+    }
+
+    function clearKey() { currentInput = ""; updatePasscodeUI(); }
+    function deleteKey() { currentInput = currentInput.slice(0, -1); updatePasscodeUI(); }
+    function updatePasscodeUI() {
+      document.getElementById('passcode-display').textContent = currentInput;
+    }
+
+    // Tuyết rơi nhẹ trên màn hình khóa
+    (function initLockSnow() {
+      const canvas = document.getElementById('snow-canvas-lock');
+      const ctx = canvas.getContext('2d');
+      let w = canvas.width = window.innerWidth;
+      let h = canvas.height = window.innerHeight;
+      const flakes = Array.from({ length: 70 }, () => ({
+        x: Math.random() * w, y: Math.random() * h,
+        r: Math.random() * 3 + 1.5, d: Math.random() * 1 + 0.5
+      }));
+      function draw() {
+        if (isLockScreenUnlocked) return;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.beginPath();
+        for (let f of flakes) {
+          ctx.moveTo(f.x, f.y);
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          f.y += f.d;
+          f.x += Math.sin(f.y * 0.01) * 0.4;
+          if (f.y > h) { f.y = -5; f.x = Math.random() * w; }
+        }
+        ctx.fill();
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+
+    /* =========================================================================
+       PHẦN 2: KHỞI TẠO CẢNH 3D VỚI THREE.JS
+       ========================================================================= */
+    let scene, camera, renderer, controls;
+    let treeGroup, starMesh, snowmanGroup, snowParticles, fairyLights = [];
+    const interactiveObjects = [];
+
+    let isSnowmanBubbleDismissed = false;
+    let isSnowmanBubbleReady = false;
+    const viewedLetterTexts = new Set();
+    let snowmanMessageIndex = 0;
+    const snowmanMessages = [
+      "Merry Christmas! 🎄",
+      "Hãy xem ảnh trên cây đi!",
+      "Hãy mở quà đi, đó là quà của ông già noel cho bà á!",
+      "Cùng kím 2 món quà đặc biệt nha!",
+      "Chúc bà một mùa Giáng sinh ấm áp và hạnh phúc nhan ❤️"
+    ];
+
+    function init3DScene() {
+      const container = document.getElementById('scene-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0c1b2e);
+      scene.fog = new THREE.FogExp2(0x0c1b2e, 0.022);
+
+      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 5.5, 16);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.target.set(0, 3.6, 0);
+      controls.maxPolarAngle = Math.PI / 2 - 0.03;
+      controls.minDistance = 6;
+      controls.maxDistance = 26;
+
+      // Ánh sáng
+      const ambientLight = new THREE.AmbientLight(0x88aacc, 0.75);
+      scene.add(ambientLight);
+
+      const moonLight = new THREE.DirectionalLight(0xddeeff, 0.9);
+      moonLight.position.set(12, 20, -15);
+      moonLight.castShadow = true;
+      scene.add(moonLight);
+
+      const starPointLight = new THREE.PointLight(0xffdd66, 2.2, 18);
+      starPointLight.position.set(0, 8.2, 0);
+      scene.add(starPointLight);
+
+      // Mặt đất tuyết
+      const groundGeo = new THREE.CircleGeometry(60, 64);
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0xdbe9f6, roughness: 0.9 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Mặt trăng
+      const moonGeo = new THREE.SphereGeometry(2.2, 32, 32);
+      const moonMat = new THREE.MeshBasicMaterial({ color: 0xfffbe6 });
+      const moon = new THREE.Mesh(moonGeo, moonMat);
+      moon.position.set(11, 14, -28);
+      scene.add(moon);
+
+      createBackgroundTrees();
+      createMainChristmasTree();
+      createSnowman();
+      createGiftBoxes();
+      create3DSnow();
+      setupRaycaster();
+
+      window.addEventListener('resize', onWindowResize);
+      animate();
+    }
+
+    function createBackgroundTrees() {
+      const positions = [
+        [-9, -8], [-14, -3], [-11, 5], [-16, -12],
+        [10, -9], [15, -4], [13, 6], [17, -13], [3, -15], [-4, -14]
+      ];
+      positions.forEach(([x, z]) => {
+        const g = new THREE.Group();
+        const scale = 0.7 + Math.random() * 0.5;
+        for (let i = 0; i < 3; i++) {
+          const cone = new THREE.Mesh(
+            new THREE.ConeGeometry(1.4 - i * 0.3, 2.2, 12),
+            new THREE.MeshStandardMaterial({ color: 0x133b2b, roughness: 0.8 })
+          );
+          cone.position.y = 1.5 + i * 1.3;
+          g.add(cone);
+        }
+        g.position.set(x, 0, z);
+        g.scale.setScalar(scale);
+        scene.add(g);
+      });
+    }
+
+    function createMainChristmasTree() {
+      treeGroup = new THREE.Group();
+      scene.add(treeGroup);
+
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.65, 1.8, 16),
+        new THREE.MeshStandardMaterial({ color: 0x5c3a21 })
+      );
+      trunk.position.y = 0.9;
+      treeGroup.add(trunk);
+
+      const tiers = [
+        { r: 2.9, h: 2.4, y: 2.3 },
+        { r: 2.4, h: 2.2, y: 3.6 },
+        { r: 1.9, h: 2.0, y: 4.8 },
+        { r: 1.4, h: 1.8, y: 5.9 },
+        { r: 0.9, h: 1.5, y: 6.9 }
+      ];
+
+      tiers.forEach((t, idx) => {
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(t.r, t.h, 24),
+          new THREE.MeshStandardMaterial({
+            color: idx % 2 === 0 ? 0x165b33 : 0x1e7241,
+            roughness: 0.65
+          })
+        );
+        cone.position.y = t.y;
+        cone.castShadow = true;
+        treeGroup.add(cone);
+      });
+
+      // Ngôi sao 5 cánh trên đỉnh
+      const starShape = new THREE.Shape();
+      const spikes = 5, outerR = 0.62, innerR = 0.28;
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const angle = (i * Math.PI) / spikes - Math.PI / 2;
+        const x = Math.cos(angle) * r, y = Math.sin(angle) * r;
+        if (i === 0) starShape.moveTo(x, y);
+        else starShape.lineTo(x, y);
+      }
+      starShape.closePath();
+      const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04 });
+      starGeo.center();
+      starMesh = new THREE.Mesh(
+        starGeo,
+        new THREE.MeshStandardMaterial({ color: 0xffe047, emissive: 0xffaa00, emissiveIntensity: 0.8 })
+      );
+      starMesh.position.y = 8.05;
+      treeGroup.add(starMesh);
+
+      // Dây đèn xoắn ốc quanh cây + Quả châu trang trí
+      const bulbColors = [0xff4d4d, 0xffd700, 0x4da6ff, 0xff66cc, 0x66ff99];
+      const totalBulbs = 55;
+      for (let i = 0; i < totalBulbs; i++) {
+        const progress = i / totalBulbs;
+        const angle = progress * Math.PI * 10;
+        const y = 1.6 + progress * 5.7;
+        const radius = (1 - progress * 0.85) * 2.75;
+
+        const color = bulbColors[i % bulbColors.length];
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 12, 12),
+          new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.9 })
+        );
+        bulb.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+        treeGroup.add(bulb);
+        fairyLights.push({ mesh: bulb, phase: i * 0.5 });
+
+        if (i % 3 === 0) {
+          const bauble = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 16, 16),
+            new THREE.MeshStandardMaterial({
+              color: bulbColors[(i + 2) % bulbColors.length],
+              metalness: 0.7, roughness: 0.2
+            })
+          );
+          const bAngle = angle + 0.6;
+          bauble.position.set(Math.cos(bAngle) * (radius * 0.95), y - 0.1, Math.sin(bAngle) * (radius * 0.95));
+          treeGroup.add(bauble);
+        }
+      }
+
+      // Treo các khung ảnh Polaroid lên tán cây
+      const textureLoader = new THREE.TextureLoader();
+      CONFIG.photos.forEach((photo, idx) => {
+        const angle = (idx / CONFIG.photos.length) * Math.PI * 2 + 0.4;
+        const y = 2.4 + (idx % 3) * 1.45;
+        const radius = 2.55 - (y - 2.0) * 0.36;
+
+        const frameGroup = new THREE.Group();
+        const borderMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.76, 0.92, 0.05),
+          new THREE.MeshStandardMaterial({ color: 0xffffff })
+        );
+        frameGroup.add(borderMesh);
+
+        const tex = textureLoader.load(photo.url);
+        const picMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.66, 0.72),
+          new THREE.MeshBasicMaterial({ map: tex })
+        );
+        picMesh.position.set(0, 0.04, 0.03);
+        picMesh.userData = { type: 'photo', index: idx };
+        borderMesh.userData = { type: 'photo', index: idx };
+        frameGroup.add(picMesh);
+
+        frameGroup.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+        frameGroup.lookAt(Math.cos(angle) * (radius + 2), y + 0.2, Math.sin(angle) * (radius + 2));
+
+        treeGroup.add(frameGroup);
+        interactiveObjects.push(borderMesh, picMesh);
+      });
+    }
+
+    function createSnowman() {
+      snowmanGroup = new THREE.Group();
+      const snowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+
+      const bottom = new THREE.Mesh(new THREE.SphereGeometry(0.85, 24, 24), snowMat);
+      bottom.position.y = 0.75;
+      snowmanGroup.add(bottom);
+
+      const middle = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 24), snowMat);
+      middle.position.y = 1.9;
+      snowmanGroup.add(middle);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 24), snowMat);
+      head.position.y = 2.8;
+      snowmanGroup.add(head);
+
+      const brim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.55, 0.08, 24),
+        new THREE.MeshStandardMaterial({ color: 0x222222 })
+      );
+      brim.position.y = 3.18;
+      snowmanGroup.add(brim);
+
+      const hatTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.38, 0.55, 24),
+        new THREE.MeshStandardMaterial({ color: 0x222222 })
+      );
+      hatTop.position.y = 3.46;
+      snowmanGroup.add(hatTop);
+
+      const ribbon = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.39, 0.39, 0.1, 24),
+        new THREE.MeshStandardMaterial({ color: 0xd93838 })
+      );
+      ribbon.position.y = 3.25;
+      snowmanGroup.add(ribbon);
+
+      const nose = new THREE.Mesh(
+        new THREE.ConeGeometry(0.08, 0.42, 12),
+        new THREE.MeshStandardMaterial({ color: 0xff7722 })
+      );
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 2.8, 0.52);
+      snowmanGroup.add(nose);
+
+      const blackMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+      [-0.15, 0.15].forEach(x => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), blackMat);
+        eye.position.set(x, 2.92, 0.42);
+        snowmanGroup.add(eye);
+      });
+      [1.7, 2.0, 2.25].forEach(y => {
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), blackMat);
+        btn.position.set(0, y, 0.58);
+        snowmanGroup.add(btn);
+      });
+
+      const scarf = new THREE.Mesh(
+        new THREE.TorusGeometry(0.45, 0.1, 12, 24),
+        new THREE.MeshStandardMaterial({ color: 0xd93838 })
+      );
+      scarf.rotation.x = Math.PI / 2;
+      scarf.position.y = 2.38;
+      snowmanGroup.add(scarf);
+
+      snowmanGroup.position.set(4.1, 0, 1.2);
+      snowmanGroup.rotation.y = -0.35;
+      scene.add(snowmanGroup);
+    }
+
+    function createGiftBoxes() {
+      const gifts = [
+        { x: -1.6, z: 2.1, w: 1.0, h: 0.85, d: 1.0, color: 0xd62828, ribbon: 0xfcbf49, letterIdx: 0 },
+        { x: 0.1,  z: 2.5, w: 1.15, h: 0.95, d: 1.15, color: 0x1d4ed8, ribbon: 0xfef08a, letterIdx: 1 },
+        { x: 1.7,  z: 1.9, w: 0.95, h: 0.8, d: 0.95, color: 0x15803d, ribbon: 0xf87171, letterIdx: 2 },
+        // Đã gắn bức thư thứ 4 (letterIdx: 3) vào hộp quà màu tím này!
+        { x: -2.4, z: 0.7, w: 0.85, h: 0.75, d: 0.85, color: 0x9333ea, ribbon: 0xfde047, letterIdx: 3 },
+        { x: 2.3,  z: 0.4, w: 0.9,  h: 0.7, d: 0.9, color: 0xea580c, ribbon: 0xffffff, letterIdx: 1 }
+      ];
+
+      gifts.forEach(g => {
+        const group = new THREE.Group();
+        const boxMat = new THREE.MeshStandardMaterial({ color: g.color, roughness: 0.4 });
+        const ribMat = new THREE.MeshStandardMaterial({ color: g.ribbon, metalness: 0.3, roughness: 0.3 });
+
+        const box = new THREE.Mesh(new THREE.BoxGeometry(g.w, g.h, g.d), boxMat);
+        box.position.y = g.h / 2;
+        box.castShadow = true;
+        box.userData = { type: 'gift', index: g.letterIdx };
+        group.add(box);
+
+        const rib1 = new THREE.Mesh(new THREE.BoxGeometry(g.w + 0.04, g.h + 0.04, g.d * 0.22), ribMat);
+        rib1.position.y = g.h / 2;
+        group.add(rib1);
+
+        const rib2 = new THREE.Mesh(new THREE.BoxGeometry(g.w * 0.22, g.h + 0.04, g.d + 0.04), ribMat);
+        rib2.position.y = g.h / 2;
+        group.add(rib2);
+
+        group.position.set(g.x, 0, g.z);
+        group.rotation.y = Math.random() * 0.6 - 0.3;
+        scene.add(group);
+        interactiveObjects.push(box);
+      });
+    }
+
+    function create3DSnow() {
+      const count = 900;
+      const positions = new Float32Array(count * 3);
+      for (let i = 0; i < count * 3; i += 3) {
+        positions[i] = (Math.random() - 0.5) * 45;
+        positions[i + 1] = Math.random() * 22;
+        positions[i + 2] = (Math.random() - 0.5) * 45;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.14, transparent: true, opacity: 0.85 });
+      snowParticles = new THREE.Points(geo, mat);
+      scene.add(snowParticles);
+    }
+
+    /* =========================================================================
+       PHẦN 3: TƯƠNG TÁC MỞ KHÓA, NGƯỜI TUYẾT, HỘP QUÀ VÀ THƯ
+       ========================================================================= */
+    function unlockExperience() {
+      isLockScreenUnlocked = true;
+      document.getElementById('lock-screen').classList.add('unlocked');
+
+      const banner = document.getElementById('intro-banner');
+      setTimeout(() => banner.classList.add('visible'), 400);
+      setTimeout(() => banner.classList.remove('visible'), 4200);
+
+      startSnowmanGreetingSequence();
+    }
+
+    function startSnowmanGreetingSequence() {
+      if (!isLockScreenUnlocked) return;
+      if (isSnowmanBubbleDismissed) return;
+      if (viewedLetterTexts.size > 0) {
+        syncSnowmanChatMessage();
+        return;
+      }
+      setTimeout(() => {
+        if (isSnowmanBubbleDismissed) return;
+        isSnowmanBubbleReady = true;
+        syncSnowmanChatMessage();
+        updateSnowmanChatPosition();
+        document.getElementById('snowman-bubble').classList.add('show');
+      }, 2800);
+    }
+
+    function syncSnowmanChatMessage() {
+      const bubble = document.getElementById('snowman-bubble');
+      bubble.textContent = snowmanMessages[snowmanMessageIndex % snowmanMessages.length];
+    }
+
+    function dismissSnowmanBubble() {
+      isSnowmanBubbleDismissed = true;
+      document.getElementById('snowman-bubble').classList.remove('show');
+    }
+
+    function updateSnowmanChatPosition() {
+      if (!snowmanGroup || !isSnowmanBubbleReady || isSnowmanBubbleDismissed) return;
+      const pos = new THREE.Vector3(4.1, 3.9, 1.2);
+      pos.project(camera);
+      const x = (pos.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-(pos.y * 0.5) + 0.5) * window.innerHeight;
+      const bubble = document.getElementById('snowman-bubble');
+      bubble.style.left = `${x}px`;
+      bubble.style.top = `${y}px`;
+    }
+
+    function setupRaycaster() {
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      let downX = 0, downY = 0;
+
+      window.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; });
+      window.addEventListener('pointerup', e => {
+        if (!isLockScreenUnlocked) return;
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+
+        const hits = raycaster.intersectObjects(interactiveObjects);
+        if (hits.length > 0) {
+          const data = hits[0].object.userData;
+          if (data.type === 'gift') openLetterModal(data.index);
+          if (data.type === 'photo') openPhotoModal(data.index);
+        }
+      });
+    }
+
+    let typingInterval = null;
+    function openLetterModal(idx) {
+      const text = CONFIG.letters[idx % CONFIG.letters.length];
+      viewedLetterTexts.add(idx);
+      snowmanMessageIndex++;
+      syncSnowmanChatMessage();
+
+      const bodyEl = document.getElementById('letter-body');
+      const thumbsEl = document.getElementById('letter-thumbs');
+      bodyEl.textContent = "";
+      thumbsEl.innerHTML = "";
+
+      CONFIG.photos.forEach((p, pIdx) => {
+        const img = document.createElement('img');
+        img.src = p.url;
+        img.onclick = () => { closeModal('letter-modal'); openPhotoModal(pIdx); };
+        thumbsEl.appendChild(img);
+      });
+
+      document.getElementById('letter-modal').classList.add('open');
+      clearInterval(typingInterval);
+      let charIdx = 0;
+      typingInterval = setInterval(() => {
+        bodyEl.textContent += text[charIdx];
+        charIdx++;
+        bodyEl.scrollTop = bodyEl.scrollHeight;
+        if (charIdx >= text.length) clearInterval(typingInterval);
+      }, 28);
+    }
+
+    let currentPhotoIdx = 0;
+    function openPhotoModal(idx) {
+      currentPhotoIdx = idx;
+      renderPhotoModal();
+      document.getElementById('photo-modal').classList.add('open');
+    }
+
+    function changePhoto(step) {
+      currentPhotoIdx = (currentPhotoIdx + step + CONFIG.photos.length) % CONFIG.photos.length;
+      renderPhotoModal();
+    }
+
+    function renderPhotoModal() {
+      const item = CONFIG.photos[currentPhotoIdx];
+      document.getElementById('modal-photo-img').src = item.url;
+      document.getElementById('photo-caption').textContent = item.caption;
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+      clearInterval(typingInterval);
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      if (treeGroup) {
+        treeGroup.rotation.y += 0.0045;
+      }
+      if (starMesh) {
+        starMesh.rotation.y = t * 1.5;
+        starMesh.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
+      }
+      if (snowmanGroup) {
+        snowmanGroup.rotation.z = Math.sin(t * 2) * 0.04;
+      }
+
+      fairyLights.forEach(item => {
+        item.mesh.material.emissiveIntensity = 0.5 + Math.sin(t * 4 + item.phase) * 0.5;
+      });
+
+      if (snowParticles) {
+        const pos = snowParticles.geometry.attributes.position.array;
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] -= 0.035;
+          if (pos[i] < 0) pos[i] = 22;
+        }
+        snowParticles.geometry.attributes.position.needsUpdate = true;
+      }
+
+      controls.update();
+      updateSnowmanChatPosition();
+      renderer.render(scene, camera);
+    }
+
+    init3DScene();
+  </script>
+</body>
+</html>
